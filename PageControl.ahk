@@ -2,34 +2,42 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 
-; DocuWorksで文字入力欄にフォーカスがある場合は
-; 「」「」キーを横取りしない
+ShowFocusInfo() {
+    focused := "取得できません"
+    caretInfo := "取得できません"
 
-IsTextInputFocused() {
     try {
         focused := ControlGetFocus("A")
         if (focused = "")
-            return false
-
-        ; 標準的な文字入力コントロール
-        return InStr(focused, "Edit")
-            || InStr(focused, "RichEdit")
-    } catch {
-        return false
+            focused := "フォーカス情報なし"
     }
+
+    try {
+        if CaretGetPos(&x, &y) {
+            caretInfo := "取得成功  X=" x "  Y=" y
+        } else {
+            caretInfo := "カーソル取得失敗"
+        }
+    }
+
+    title := WinGetTitle("A")
+    class := WinGetClass("A")
+
+    MsgBox(
+        "ウィンドウ：" title
+        "`nウィンドウクラス：" class
+        "`nフォーカス：" focused
+        "`n文字カーソル：" caretInfo,
+        "DocuWorks入力状態の確認"
+    )
 }
 
-; ページ送りキー
-#HotIf WinActive("DocuWorks") && !IsTextInputFocused()
-
-vkDB::Send "{PgUp}"
-vkDD::Send "{PgDn}"
-
-#HotIf
-
-; マウスサイドボタン
 #HotIf WinActive("DocuWorks")
 
+vkDB::ShowFocusInfo()
+vkDD::ShowFocusInfo()
+
+; マウスサイドボタンは通常どおりページ送り
 XButton1::Send "{PgUp}"
 XButton2::Send "{PgDn}"
 
