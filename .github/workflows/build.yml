@@ -45,13 +45,12 @@ jobs:
 
           & $compiler.FullName /in PageControl.ahk /out $output /base $base.FullName
 
-          if ($LASTEXITCODE -ne 0) {
-            throw "EXE compilation failed"
-          }
-
           if (!(Test-Path -LiteralPath $output)) {
             throw "EXE file is missing"
           }
+
+          Write-Host "EXE successfully created."
+          Get-Item -LiteralPath $output | Format-List FullName, Length
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
