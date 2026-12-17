@@ -1,44 +1,47 @@
+
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 
-global enabled := true
+ShowFocusInfo() {
+    hwnd := 0
+    className := "取得できません"
+    classNN := "取得できません"
 
-IsDocuWorks() {
-    try
-        return InStr(WinGetProcessName("A"), "dw", false) = 1
-    catch
-        return false
-}
-
-IsTyping() {
     try {
-        cls := ControlGetClassNN(ControlGetFocus("A"))
-        if InStr(cls, "Edit")
-            return true
+        hwnd := ControlGetFocus("A")
+    } catch {
+        hwnd := 0
     }
-    try {
-        if (A_CaretX != "")
-            return true
+
+    if (hwnd) {
+        try {
+            className := WinGetClass(hwnd)
+        } catch {
+            className := "取得失敗"
+        }
+
+        try {
+            classNN := ControlGetClassNN(hwnd)
+        } catch {
+            classNN := "取得失敗"
+        }
+    } else {
+        className := "フォーカスなし"
+        classNN := "フォーカスなし"
     }
-    return false
+
+    MsgBox(
+        "フォーカスHWND：" hwnd
+        "`nウィンドウクラス：" WinGetClass("A")
+        "`nフォーカス先クラス：" className
+        "`nフォーカス先ClassNN：" classNN,
+        "DocuWorks詳細確認"
+    )
 }
 
-ToggleEnabled(*) {
-    global enabled
-    enabled := !enabled
-    ToolTip(enabled ? "ページ送り: ON" : "ページ送り: OFF")
-    SetTimer(() => ToolTip(), -1000)
-}
-Hotkey("Pause", ToggleEnabled)
+#HotIf WinActive("DocuWorks")
 
-IsActive() {
-    global enabled
-    return enabled && IsDocuWorks() && !IsTyping()
-}
+vkDB::ShowFocusInfo()
+vkDD::ShowFocusInfo()
 
-#HotIf IsActive()
-vkDB::PgUp
-vkDD::PgDn
-XButton1::PgUp
-XButton2::PgDn
 #HotIf
