@@ -1,3 +1,4 @@
+
 name: Build DocuWorks EXE
 
 on:
@@ -15,21 +16,40 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install AutoHotkey
+      - name: Download AutoHotkey ZIP
         shell: pwsh
         run: |
-          Invoke-WebRequest `
-            https://www.autohotkey.com/download/ahk-v2.exe `
-            -OutFile ahk-setup.exe
-          Start-Process .\ahk-setup.exe -ArgumentList '/S' -Wait
+          $release = Invoke-RestMethod `
+            https://api.github.com/repos/AutoHotkey/AutoHotkey/releases/latest
+          $asset = $release.assets | Where-Object {
+            $_.name -match '^AutoHotkey_.*\.zip$'
+          } | Select-Object -First 1
+          Invoke-WebRequest $asset.browser_download_url -OutFile ahk.zip
+          Expand-Archive ahk.zip -DestinationPath ahk
+
+      - name: Download Ahk2Exe
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod `
+            https://api.github.com/repos/AutoHotkey/Ahk2Exe/releases/latest
+          $asset = $release.assets | Where-Object {
+            $_.name -eq 'Ahk2Exe.zip'
+          } | Select-Object -First 1
+          Invoke-WebRequest $asset.browser_download_url -OutFile compiler.zip
+          Expand-Archive compiler.zip -DestinationPath compiler
 
       - name: Compile EXE
         shell: pwsh
         run: |
-          & "C:\Program Files\AutoHotkey\Compiler\Ahk2Exe.exe" `
-            /in PageControl.ahk `
-            /out DocuWorksPageControl.exe
-          if ($LASTEXITCODE -ne 0) {
+          $compiler = Get-ChildItem compiler -Filter Ahk2Exe.exe -Recurse |
+            Select-Object -First 1
+          $base = Get-ChildItem ahk -Filter AutoHotkey64.exe -Recurse |
+            Select-Object -First 1
+          if (!$compiler -or !$base) {
+            throw "Compiler or AutoHotkey base file not found"
+          }
+          & $compiler.FullName /in PageControl.ahk /out DocuWorksPageControl.exe /base $base.FullName
+          if (!(Test-Path DocuWorksPageControl.exe)) {
             throw "EXE compilation failed"
           }
 
