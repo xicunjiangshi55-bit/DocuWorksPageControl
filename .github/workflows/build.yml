@@ -1,4 +1,3 @@
-
 name: Build DocuWorks EXE
 
 on:
@@ -19,19 +18,25 @@ jobs:
       - name: Download AutoHotkey
         shell: pwsh
         run: |
-          Invoke-WebRequest `
-            https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.34/AutoHotkey_2.0.34.zip `
-            -OutFile ahk.zip
-
+          $url = "https://docs.autohotkey.com/download/2.0/AutoHotkey_2.0.34.zip"
+          Invoke-WebRequest $url -OutFile ahk.zip
           Expand-Archive ahk.zip -DestinationPath ahk
 
       - name: Download Compiler
         shell: pwsh
         run: |
-          Invoke-WebRequest `
-            https://github.com/AutoHotkey/Ahk2Exe/releases/download/v1.1.37.02a2/Ahk2Exe.zip `
-            -OutFile compiler.zip
+          $release = Invoke-RestMethod `
+            "https://api.github.com/repos/AutoHotkey/Ahk2Exe/releases/latest"
 
+          $asset = $release.assets |
+            Where-Object { $_.name -eq "Ahk2Exe.zip" } |
+            Select-Object -First 1
+
+          if (!$asset) {
+            throw "Ahk2Exe.zip not found in latest release"
+          }
+
+          Invoke-WebRequest $asset.browser_download_url -OutFile compiler.zip
           Expand-Archive compiler.zip -DestinationPath compiler
 
       - name: Compile EXE
