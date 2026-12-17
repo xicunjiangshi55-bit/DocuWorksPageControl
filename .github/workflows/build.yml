@@ -20,59 +20,42 @@ jobs:
         shell: pwsh
         run: |
           $url = "https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.34/AutoHotkey_2.0.34.zip"
-
           Invoke-WebRequest -Uri $url -OutFile ahk.zip
-
-          if (!(Test-Path ahk.zip)) {
-            throw "AutoHotkey download failed"
-          }
-
           Expand-Archive ahk.zip -DestinationPath ahk
 
       - name: Download Ahk2Exe Compiler
         shell: pwsh
         run: |
           $url = "https://github.com/AutoHotkey/Ahk2Exe/releases/download/Ahk2Exe1.1.37.02a2/Ahk2Exe1.1.37.02a2.zip"
-
           Invoke-WebRequest -Uri $url -OutFile compiler.zip
-
-          if (!(Test-Path compiler.zip)) {
-            throw "Compiler download failed"
-          }
-
           Expand-Archive compiler.zip -DestinationPath compiler
 
       - name: Compile EXE
         shell: pwsh
         run: |
-          Write-Host "Searching compiler..."
-
           $compiler = Get-ChildItem compiler -Filter Ahk2Exe.exe -Recurse |
             Select-Object -First 1
-
-          Write-Host "Searching AutoHotkey base..."
 
           $base = Get-ChildItem ahk -Filter AutoHotkey64.exe -Recurse |
             Select-Object -First 1
 
-          if (!$compiler) {
-            throw "Ahk2Exe.exe not found"
+          if (!$compiler) { throw "Compiler not found" }
+          if (!$base) { throw "AutoHotkey base not found" }
+
+          & $compiler.FullName /in PageControl.ahk /out "$PWD\DocuWorksPageControl.exe" /base $base.FullName
+
+          $exe = Get-ChildItem -Path $PWD -Filter DocuWorksPageControl.exe -Recurse |
+            Select-Object -First 1
+
+          if (!$exe) {
+            Write-Host "Generated EXE files:"
+            Get-ChildItem -Path $PWD -Filter *.exe -Recurse |
+              ForEach-Object { Write-Host $_.FullName }
+            throw "Compiled EXE not found"
           }
 
-          if (!$base) {
-            throw "AutoHotkey64.exe not found"
-          }
-
-          Write-Host "Compiler: $($compiler.FullName)"
-          Write-Host "Base: $($base.FullName)"
-
-          & $compiler.FullName /in PageControl.ahk /out DocuWorksPageControl.exe /base $base.FullName
-
-          if (!(Test-Path DocuWorksPageControl.exe)) {
-            throw "EXE compilation failed"
-          }
-
-          Write-Host "EXE compilation successful!"
+          Copy-Item $exe.FullName "$PWD\DocuWorksPageControl.exe" -Force
+          Write-Host "EXE ready: $PWD\DocuWorksPageControl.exe"
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
