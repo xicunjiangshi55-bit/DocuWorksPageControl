@@ -1,4 +1,3 @@
-
 name: Build DocuWorks EXE
 
 on:
@@ -26,45 +25,35 @@ jobs:
       - name: Download Ahk2Exe Compiler
         shell: pwsh
         run: |
-          $url = "https://github.com/AutoHotkey/Ahk2Exe/releases/download/Ahk2Exe1.1.37.02a2/Ahk2Exe1.1.37.02a2.zip"
-          Invoke-WebRequest -Uri $url -OutFile compiler.zip
-          Expand-Archive compiler.zip -DestinationPath compiler
+          $rel = Invoke-RestMethod "https://api.github.com/repos/AutoHotkey/Ahk2Exe/releases/latest"
+          $asset = $rel.assets | Where-Object { $_.name -like "*.zip" } | Select-Object -First 1
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile ahk2exe.zip
+          Expand-Archive ahk2exe.zip -DestinationPath compiler
 
-      - name: Compile EXE
+      - name: Compile
         shell: pwsh
         run: |
-          $compiler = Get-ChildItem compiler -Filter Ahk2Exe.exe -Recurse |
-            Select-Object -First 1
+          $ws      = $env:GITHUB_WORKSPACE
+          $compiler = Join-Path $ws "compiler\Ahk2Exe.exe"
+          $base    = Join-Path $ws "ahk\AutoHotkey64.exe"
+          $in      = Join-Path $ws "PageControl.ahk"
+          $out     = Join-Path $ws "DocuWorksPageControl.exe"
 
-          $base = Get-ChildItem ahk -Filter AutoHotkey64.exe -Recurse |
-            Select-Object -First 1
+          if (-not (Test-Path $in)) { throw "PageControl.ahk not found: $in" }
 
-          if (!$compiler) { throw "Compiler not found" }
-          if (!$base) { throw "AutoHotkey base not found" }
+          $p = Start-Process -FilePath $compiler `
+            -ArgumentList "/in `"$in`" /out `"$out`" /base `"$base`" /silent verbose" `
+            -Wait -PassThru -NoNewWindow
+          Write-Host "Ahk2Exe exit code: $($p.ExitCode)"
 
-          $output = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
-
-          & $compiler.FullName /in PageControl.ahk /out $output /base $base.FullName
-
-          Write-Host "Compiler exit code: $LASTEXITCODE"
-
-      - name: Check generated file
-        shell: pwsh
-        run: |
-          $output = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
-
-          if (Test-Path -LiteralPath $output) {
-            Get-Item -LiteralPath $output | Format-List FullName, Length
-          } else {
-            Write-Host "EXE not found at expected path."
-            Get-ChildItem $env:GITHUB_WORKSPACE -Filter *.exe -Recurse |
-              Format-Table FullName, Length
+          if (-not (Test-Path $out)) {
+            Get-ChildItem -Recurse $ws -Filter *.exe | Select-Object FullName, Length
             throw "EXE file is missing"
           }
+          Get-Item $out | Select-Object FullName, Length
 
-      - name: Upload EXE
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: DocuWorksPageControl
           path: DocuWorksPageControl.exe
-          if-no-files-found: error
