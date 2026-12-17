@@ -19,35 +19,19 @@ jobs:
       - name: Download AutoHotkey
         shell: pwsh
         run: |
-          $r = Invoke-RestMethod `
-            https://api.github.com/repos/AutoHotkey/AutoHotkey/releases/latest
+          Invoke-WebRequest `
+            https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.34/AutoHotkey_2.0.34.zip `
+            -OutFile ahk.zip
 
-          $a = $r.assets | Where-Object {
-            $_.name -match '^AutoHotkey_.*\.zip$'
-          } | Select-Object -First 1
-
-          if (!$a) {
-            throw "AutoHotkey ZIP not found"
-          }
-
-          Invoke-WebRequest $a.browser_download_url -OutFile ahk.zip
           Expand-Archive ahk.zip -DestinationPath ahk
 
-      - name: Download Ahk2Exe
+      - name: Download Compiler
         shell: pwsh
         run: |
-          $r = Invoke-RestMethod `
-            https://api.github.com/repos/AutoHotkey/Ahk2Exe/releases/latest
+          Invoke-WebRequest `
+            https://github.com/AutoHotkey/Ahk2Exe/releases/download/v1.1.37.02a2/Ahk2Exe.zip `
+            -OutFile compiler.zip
 
-          $a = $r.assets | Where-Object {
-            $_.name -eq 'Ahk2Exe.zip'
-          } | Select-Object -First 1
-
-          if (!$a) {
-            throw "Ahk2Exe ZIP not found"
-          }
-
-          Invoke-WebRequest $a.browser_download_url -OutFile compiler.zip
           Expand-Archive compiler.zip -DestinationPath compiler
 
       - name: Compile EXE
