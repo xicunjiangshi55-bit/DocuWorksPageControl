@@ -1,0 +1,40 @@
+name: Build DocuWorks EXE
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'PageControl.ahk'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install AutoHotkey
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            https://www.autohotkey.com/download/ahk-v2.exe `
+            -OutFile ahk-setup.exe
+          Start-Process .\ahk-setup.exe -ArgumentList '/S' -Wait
+
+      - name: Compile EXE
+        shell: pwsh
+        run: |
+          & "C:\Program Files\AutoHotkey\Compiler\Ahk2Exe.exe" `
+            /in PageControl.ahk `
+            /out DocuWorksPageControl.exe
+          if ($LASTEXITCODE -ne 0) {
+            throw "EXE compilation failed"
+          }
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: DocuWorksPageControl
+          path: DocuWorksPageControl.exe
