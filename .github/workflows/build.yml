@@ -25,35 +25,37 @@ jobs:
       - name: Download Ahk2Exe Compiler
         shell: pwsh
         run: |
-          $rel = Invoke-RestMethod "https://api.github.com/repos/AutoHotkey/Ahk2Exe/releases/latest"
-          $asset = $rel.assets | Where-Object { $_.name -like "*.zip" } | Select-Object -First 1
-          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile ahk2exe.zip
-          Expand-Archive ahk2exe.zip -DestinationPath compiler
+          $url = "https://github.com/AutoHotkey/Ahk2Exe/releases/download/Ahk2Exe1.1.37.02a2/Ahk2Exe1.1.37.02a2.zip"
+          Invoke-WebRequest -Uri $url -OutFile compiler.zip
+          Expand-Archive compiler.zip -DestinationPath compiler
 
-      - name: Compile
+      - name: Compile EXE
         shell: pwsh
         run: |
-          $ws      = $env:GITHUB_WORKSPACE
-          $compiler = Join-Path $ws "compiler\Ahk2Exe.exe"
-          $base    = Join-Path $ws "ahk\AutoHotkey64.exe"
-          $in      = Join-Path $ws "PageControl.ahk"
-          $out     = Join-Path $ws "DocuWorksPageControl.exe"
+          $compiler = Get-ChildItem compiler -Filter Ahk2Exe.exe -Recurse |
+            Select-Object -First 1
 
-          if (-not (Test-Path $in)) { throw "PageControl.ahk not found: $in" }
+          $base = Get-ChildItem ahk -Filter AutoHotkey64.exe -Recurse |
+            Select-Object -First 1
 
-          $p = Start-Process -FilePath $compiler `
-            -ArgumentList "/in `"$in`" /out `"$out`" /base `"$base`" /silent verbose" `
-            -Wait -PassThru -NoNewWindow
-          Write-Host "Ahk2Exe exit code: $($p.ExitCode)"
+          if (!$compiler) { throw "Compiler not found" }
+          if (!$base) { throw "AutoHotkey base not found" }
 
-          if (-not (Test-Path $out)) {
-            Get-ChildItem -Recurse $ws -Filter *.exe | Select-Object FullName, Length
+          $output = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
+
+          & $compiler.FullName /in PageControl.ahk /out $output /base $base.FullName
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "EXE compilation failed"
+          }
+
+          if (!(Test-Path -LiteralPath $output)) {
             throw "EXE file is missing"
           }
-          Get-Item $out | Select-Object FullName, Length
 
-      - name: Upload artifact
+      - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
           name: DocuWorksPageControl
           path: DocuWorksPageControl.exe
+          if-no-files-found: error
