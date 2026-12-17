@@ -1,3 +1,4 @@
+
 name: Build DocuWorks EXE
 
 on:
@@ -18,54 +19,40 @@ jobs:
       - name: Download AutoHotkey
         shell: pwsh
         run: |
-          Invoke-WebRequest `
-            "https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.34/AutoHotkey_2.0.34.zip" `
-            -OutFile ahk.zip
+          $url = "https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.34/AutoHotkey_2.0.34.zip"
+          Invoke-WebRequest -Uri $url -OutFile ahk.zip
           Expand-Archive ahk.zip -DestinationPath ahk
 
       - name: Download Ahk2Exe Compiler
         shell: pwsh
         run: |
-          Invoke-WebRequest `
-            "https://github.com/AutoHotkey/Ahk2Exe/releases/download/Ahk2Exe1.1.37.02a2/Ahk2Exe1.1.37.02a2.zip" `
-            -OutFile compiler.zip
+          $url = "https://github.com/AutoHotkey/Ahk2Exe/releases/download/Ahk2Exe1.1.37.02a2/Ahk2Exe1.1.37.02a2.zip"
+          Invoke-WebRequest -Uri $url -OutFile compiler.zip
           Expand-Archive compiler.zip -DestinationPath compiler
 
       - name: Compile EXE
         shell: pwsh
         run: |
-          Set-Location $env:GITHUB_WORKSPACE
-
-          $compiler = Get-ChildItem "$env:GITHUB_WORKSPACE\compiler" -Filter Ahk2Exe.exe -Recurse | Select-Object -First 1
-          $base = Get-ChildItem "$env:GITHUB_WORKSPACE\ahk" -Filter AutoHotkey64.exe -Recurse | Select-Object -First 1
+          $compiler = Get-ChildItem compiler -Filter Ahk2Exe.exe -Recurse | Select-Object -First 1
+          $base = Get-ChildItem ahk -Filter AutoHotkey64.exe -Recurse | Select-Object -First 1
 
           if (!$compiler) { throw "Compiler not found" }
-          if (!$base) { throw "AutoHotkey base not found" }
+          if (!$base) { throw "Base not found" }
 
-          $source = Join-Path $env:GITHUB_WORKSPACE "PageControl.ahk"
           $output = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
 
-          Remove-Item $output -Force -ErrorAction SilentlyContinue
-
-          Write-Host "Source: $source"
-          Write-Host "Output: $output"
-          Write-Host "Base: $($base.FullName)"
-
-          & $compiler.FullName /in $source /out $output /base $base.FullName
-
-          Write-Host "Compiler finished. Checking output..."
+          & $compiler.FullName /in "$env:GITHUB_WORKSPACE\PageControl.ahk" /out "$output" /base "$($base.FullName)"
 
           Start-Sleep -Seconds 2
 
-          if (!(Test-Path $output)) {
-            Write-Host "Searching runner for EXE files..."
-            Get-ChildItem "D:\a" -Filter "*.exe" -File -Recurse |
-              Select-Object FullName, Length |
-              Format-Table -AutoSize
+          if (!(Test-Path -LiteralPath $output)) {
+            Write-Host "EXEが見つかりません。コンパイラの出力を確認します。"
+            Get-ChildItem $env:GITHUB_WORKSPACE -Filter *.exe -Recurse | Format-Table FullName, Length
             throw "EXE was not generated"
           }
 
-          Get-Item $output | Format-List FullName, Length
+          Write-Host "EXE生成成功"
+          Get-Item -LiteralPath $output | Format-List FullName, Length
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
