@@ -16,39 +16,51 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download AutoHotkey ZIP
+      - name: Download AutoHotkey
         shell: pwsh
         run: |
-          $release = Invoke-RestMethod `
+          $r = Invoke-RestMethod `
             https://api.github.com/repos/AutoHotkey/AutoHotkey/releases/latest
-          $asset = $release.assets | Where-Object {
+
+          $a = $r.assets | Where-Object {
             $_.name -match '^AutoHotkey_.*\.zip$'
           } | Select-Object -First 1
-          Invoke-WebRequest $asset.browser_download_url -OutFile ahk.zip
+
+          if (!$a) {
+            throw "AutoHotkey ZIP not found"
+          }
+
+          Invoke-WebRequest $a.browser_download_url -OutFile ahk.zip
           Expand-Archive ahk.zip -DestinationPath ahk
 
-      - name: Download Ahk2Exe
+      - name: Download Compiler
         shell: pwsh
         run: |
-          $release = Invoke-RestMethod `
+          $r = Invoke-RestMethod `
             https://api.github.com/repos/AutoHotkey/Ahk2Exe/releases/latest
-          $asset = $release.assets | Where-Object {
-            $_.name -eq 'Ahk2Exe.zip'
+
+          $a = $r.assets | Where-Object {
+            $_.name -eq 'Ahk2Exe.exe'
           } | Select-Object -First 1
-          Invoke-WebRequest $asset.browser_download_url -OutFile compiler.zip
-          Expand-Archive compiler.zip -DestinationPath compiler
+
+          if (!$a) {
+            throw "Ahk2Exe.exe not found"
+          }
+
+          Invoke-WebRequest $a.browser_download_url -OutFile Ahk2Exe.exe
 
       - name: Compile EXE
         shell: pwsh
         run: |
-          $compiler = Get-ChildItem compiler -Filter Ahk2Exe.exe -Recurse |
-            Select-Object -First 1
           $base = Get-ChildItem ahk -Filter AutoHotkey64.exe -Recurse |
             Select-Object -First 1
-          if (!$compiler -or !$base) {
-            throw "Compiler or AutoHotkey base file not found"
+
+          if (!$base) {
+            throw "AutoHotkey64.exe not found"
           }
-          & $compiler.FullName /in PageControl.ahk /out DocuWorksPageControl.exe /base $base.FullName
+
+          & .\Ahk2Exe.exe /in PageControl.ahk /out DocuWorksPageControl.exe /base $base.FullName
+
           if (!(Test-Path DocuWorksPageControl.exe)) {
             throw "EXE compilation failed"
           }
