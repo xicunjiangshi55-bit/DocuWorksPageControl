@@ -33,33 +33,41 @@ jobs:
           Invoke-WebRequest $a.browser_download_url -OutFile ahk.zip
           Expand-Archive ahk.zip -DestinationPath ahk
 
-      - name: Download Compiler
+      - name: Download Ahk2Exe
         shell: pwsh
         run: |
           $r = Invoke-RestMethod `
             https://api.github.com/repos/AutoHotkey/Ahk2Exe/releases/latest
 
           $a = $r.assets | Where-Object {
-            $_.name -eq 'Ahk2Exe.exe'
+            $_.name -eq 'Ahk2Exe.zip'
           } | Select-Object -First 1
 
           if (!$a) {
-            throw "Ahk2Exe.exe not found"
+            throw "Ahk2Exe ZIP not found"
           }
 
-          Invoke-WebRequest $a.browser_download_url -OutFile Ahk2Exe.exe
+          Invoke-WebRequest $a.browser_download_url -OutFile compiler.zip
+          Expand-Archive compiler.zip -DestinationPath compiler
 
       - name: Compile EXE
         shell: pwsh
         run: |
+          $compiler = Get-ChildItem compiler -Filter Ahk2Exe.exe -Recurse |
+            Select-Object -First 1
+
           $base = Get-ChildItem ahk -Filter AutoHotkey64.exe -Recurse |
             Select-Object -First 1
 
-          if (!$base) {
-            throw "AutoHotkey64.exe not found"
+          if (!$compiler) {
+            throw "Compiler not found"
           }
 
-          & .\Ahk2Exe.exe /in PageControl.ahk /out DocuWorksPageControl.exe /base $base.FullName
+          if (!$base) {
+            throw "AutoHotkey base not found"
+          }
+
+          & $compiler.FullName /in PageControl.ahk /out DocuWorksPageControl.exe /base $base.FullName
 
           if (!(Test-Path DocuWorksPageControl.exe)) {
             throw "EXE compilation failed"
