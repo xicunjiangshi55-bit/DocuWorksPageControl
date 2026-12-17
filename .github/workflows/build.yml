@@ -43,14 +43,30 @@ jobs:
 
           $output = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
 
-          & $compiler.FullName /in PageControl.ahk /out $output /base $base.FullName
+          Write-Host "Starting compilation..."
+          & $compiler.FullName /in "$env:GITHUB_WORKSPACE\PageControl.ahk" /out "$output" /base $base.FullName
 
-          if (!(Test-Path -LiteralPath $output)) {
-            throw "EXE file is missing"
+          Write-Host "Searching for generated EXE..."
+
+          $found = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Filter "DocuWorksPageControl.exe" -File -Recurse |
+            Select-Object -First 1
+
+          if (!$found) {
+            Write-Host "EXE was not found. Files in workspace:"
+            Get-ChildItem -Path $env:GITHUB_WORKSPACE -File -Recurse |
+              Select-Object FullName, Length |
+              Format-Table -AutoSize
+            throw "Generated EXE not found"
           }
 
-          Write-Host "EXE successfully created."
-          Get-Item -LiteralPath $output | Format-List FullName, Length
+          $final = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
+
+          if ($found.FullName -ne $final) {
+            Copy-Item -LiteralPath $found.FullName -Destination $final -Force
+          }
+
+          Write-Host "Final EXE:"
+          Get-Item -LiteralPath $final | Format-List FullName, Length
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
