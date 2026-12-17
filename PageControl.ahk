@@ -3,20 +3,15 @@
 #SingleInstance Force
 
 ShowFocusInfo() {
-    focused := "取得できません"
-    caretInfo := "取得できません"
+    hwnd := 0
+    controlClass := "取得できません"
 
     try {
-        focused := ControlGetFocus("A")
-        if (focused = "")
-            focused := "フォーカス情報なし"
-    }
-
-    try {
-        if CaretGetPos(&x, &y) {
-            caretInfo := "取得成功  X=" x "  Y=" y
+        hwnd := ControlGetFocus("A")
+        if (hwnd) {
+            controlClass := ControlGetClassNN(hwnd)
         } else {
-            caretInfo := "カーソル取得失敗"
+            controlClass := "フォーカスなし"
         }
     }
 
@@ -26,9 +21,9 @@ ShowFocusInfo() {
     MsgBox(
         "ウィンドウ：" title
         "`nウィンドウクラス：" class
-        "`nフォーカス：" focused
-        "`n文字カーソル：" caretInfo,
-        "DocuWorks入力状態の確認"
+        "`nフォーカスHWND：" hwnd
+        "`nフォーカス先クラス：" controlClass,
+        "DocuWorks詳細確認"
     )
 }
 
@@ -36,9 +31,5 @@ ShowFocusInfo() {
 
 vkDB::ShowFocusInfo()
 vkDD::ShowFocusInfo()
-
-; マウスサイドボタンは通常どおりページ送り
-XButton1::Send "{PgUp}"
-XButton2::Send "{PgDn}"
 
 #HotIf
