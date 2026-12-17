@@ -42,23 +42,29 @@ jobs:
           if (!$compiler) { throw "Compiler not found" }
           if (!$base) { throw "AutoHotkey base not found" }
 
-          & $compiler.FullName /in PageControl.ahk /out "$PWD\DocuWorksPageControl.exe" /base $base.FullName
+          $output = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
 
-          $exe = Get-ChildItem -Path $PWD -Filter DocuWorksPageControl.exe -Recurse |
-            Select-Object -First 1
+          & $compiler.FullName /in PageControl.ahk /out $output /base $base.FullName
 
-          if (!$exe) {
-            Write-Host "Generated EXE files:"
-            Get-ChildItem -Path $PWD -Filter *.exe -Recurse |
-              ForEach-Object { Write-Host $_.FullName }
-            throw "Compiled EXE not found"
+          Write-Host "Compiler exit code: $LASTEXITCODE"
+
+      - name: Check generated file
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
+
+          if (Test-Path -LiteralPath $output) {
+            Get-Item -LiteralPath $output | Format-List FullName, Length
+          } else {
+            Write-Host "EXE not found at expected path."
+            Get-ChildItem $env:GITHUB_WORKSPACE -Filter *.exe -Recurse |
+              Format-Table FullName, Length
+            throw "EXE file is missing"
           }
-
-          Copy-Item $exe.FullName "$PWD\DocuWorksPageControl.exe" -Force
-          Write-Host "EXE ready: $PWD\DocuWorksPageControl.exe"
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
           name: DocuWorksPageControl
           path: DocuWorksPageControl.exe
+          if-no-files-found: error
