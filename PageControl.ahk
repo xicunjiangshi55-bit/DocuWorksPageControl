@@ -2,50 +2,48 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 
-ShowFocusInfo() {
+IsTextInputFocused() {
     win := WinExist("A")
+    if !win
+        return true
+
     tid := DllCall("GetWindowThreadProcessId", "Ptr", win, "Ptr", 0, "UInt")
 
     size := (A_PtrSize = 8) ? 72 : 48
     buf := Buffer(size, 0)
     NumPut("UInt", size, buf, 0)
 
-    if !DllCall("GetGUIThreadInfo", "UInt", tid, "Ptr", buf, "Int") {
-        MsgBox("GUI情報の取得に失敗しました")
-        return
-    }
+    if !DllCall("GetGUIThreadInfo", "UInt", tid, "Ptr", buf, "Int")
+        return true
 
     focus := NumGet(buf, A_PtrSize = 8 ? 16 : 12, "Ptr")
-    caret := NumGet(buf, A_PtrSize = 8 ? 48 : 28, "Ptr")
 
-    focusClass := "なし"
-    caretClass := "なし"
+    if !focus
+        return false
 
-    if focus {
-        try {
-            focusClass := WinGetClass(focus)
-        } catch {
-            focusClass := "取得失敗"
-        }
+    try {
+        focusClass := StrLower(WinGetClass(focus))
+    } catch {
+        return true
     }
 
-    if caret {
-        try {
-            caretClass := WinGetClass(caret)
-        } catch {
-            caretClass := "取得失敗"
-        }
-    }
-
-    MsgBox(
-        "フォーカスHWND：" focus
-        "`nフォーカスクラス：" focusClass
-        "`n文字カーソルHWND：" caret
-        "`n文字カーソルクラス：" caretClass
-    )
+    ; OCR検索欄・アノテーション・付箋では文字入力を優先
+    return (focusClass = "richedit20w"
+        || focusClass = "afxwnd140u")
 }
 
+; 通常表示中のみ「」でページ送り
+#HotIf WinActive("DocuWorks") && !IsTextInputFocused()
+
+vkDB::Send "{PgUp}"
+vkDD::Send "{PgDn}"
+
+#HotIf
+
+; マウスサイドボタンでページ送り
 #HotIf WinActive("DocuWorks")
-vkDB::ShowFocusInfo()
-vkDD::ShowFocusInfo()
+
+XButton1::Send "{PgUp}"
+XButton2::Send "{PgDn}"
+
 #HotIf
