@@ -1,53 +1,73 @@
 
-#Requires AutoHotkey v2.0
-#SingleInstance Force
+name: Build DocuWorks EXE
 
-ShowFocusInfo() {
-    win := WinExist("A")
-    tid := DllCall("GetWindowThreadProcessId", "Ptr", win, "Ptr", 0, "UInt")
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'PageControl.ahk'
+      - '.github/workflows/build.yml'
 
-    size := (A_PtrSize = 8) ? 72 : 48
-    buf := Buffer(size, 0)
-    NumPut("UInt", size, buf, 0)
+jobs:
+  build:
+    runs-on: windows-latest
 
-    result := DllCall("GetGUIThreadInfo", "UInt", tid, "Ptr", buf, "Int")
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    if !result {
-        MsgBox("取得失敗")
-        return
-    }
+      - name: Download AutoHotkey
+        shell: pwsh
+        run: |
+          $url = "https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.34/AutoHotkey_2.0.34.zip"
+          Invoke-WebRequest -Uri $url -OutFile ahk.zip
+          Expand-Archive ahk.zip -DestinationPath ahk
 
-    focus := NumGet(buf, A_PtrSize = 8 ? 16 : 12, "Ptr")
-    caret := NumGet(buf, A_PtrSize = 8 ? 48 : 28, "Ptr")
+      - name: Download Ahk2Exe Compiler
+        shell: pwsh
+        run: |
+          $url = "https://github.com/AutoHotkey/Ahk2Exe/releases/download/Ahk2Exe1.1.37.02a2/Ahk2Exe1.1.37.02a2.zip"
+          Invoke-WebRequest -Uri $url -OutFile compiler.zip
+          Expand-Archive compiler.zip -DestinationPath compiler
 
-    focusClass := "なし"
-    caretClass := "なし"
+      - name: Compile EXE
+        shell: pwsh
+        run: |
+          Set-Location $env:GITHUB_WORKSPACE
 
-    if focus {
-        try {
-            focusClass := WinGetClass(focus)
-        } catch {
-            focusClass := "取得失敗"
-        }
-    }
+          $compiler = Get-ChildItem compiler -Filter Ahk2Exe.exe -Recurse | Select-Object -First 1
+          $base = Get-ChildItem ahk -Filter AutoHotkey64.exe -Recurse | Select-Object -First 1
 
-    if caret {
-        try {
-            caretClass := WinGetClass(caret)
-        } catch {
-            caretClass := "取得失敗"
-        }
-    }
+          if (!$compiler) { throw "Compiler not found" }
+          if (!$base) { throw "AutoHotkey base not found" }
 
-    MsgBox(
-        "フォーカスHWND：" focus
-        "`nフォーカスクラス：" focusClass
-        "`n文字カーソルHWND：" caret
-        "`n文字カーソルクラス：" caretClass
-    )
-}
+          $source = Join-Path $env:GITHUB_WORKSPACE "PageControl.ahk"
+          $output = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
+          $baseCopy = Join-Path $compiler.DirectoryName "AutoHotkey64.exe"
 
-#HotIf WinActive("DocuWorks")
-vkDB::ShowFocusInfo()
-vkDD::ShowFocusInfo()
-#HotIf
+          Copy-Item $base.FullName $baseCopy -Force
+
+          Write-Host "コンパイル開始"
+          Write-Host "Source: $source"
+          Write-Host "Compiler: $($compiler.FullName)"
+          Write-Host "Base: $baseCopy"
+
+          & $compiler.FullName /in "$source" /out "$output" /base "$baseCopy" /silent verbose 2>&1 | Tee-Object -FilePath compile.log
+
+          if (Test-Path -LiteralPath $output) {
+            Write-Host "EXE生成成功"
+            Get-Item $output | Format-List FullName, Length
+          } else {
+            Write-Host "EXE生成失敗"
+            if (Test-Path compile.log) {
+              Get-Content compile.log
+            }
+            throw "EXE was not generated"
+          }
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: DocuWorksPageControl
+          path: DocuWorksPageControl.exe
+          if-no-files-found: error
