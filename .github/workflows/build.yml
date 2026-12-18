@@ -33,6 +33,8 @@ jobs:
       - name: Compile EXE
         shell: pwsh
         run: |
+          Set-Location $env:GITHUB_WORKSPACE
+
           $compiler = Get-ChildItem compiler -Filter Ahk2Exe.exe -Recurse | Select-Object -First 1
           $base = Get-ChildItem ahk -Filter AutoHotkey64.exe -Recurse | Select-Object -First 1
 
@@ -42,22 +44,16 @@ jobs:
           $source = Join-Path $env:GITHUB_WORKSPACE "PageControl.ahk"
           $output = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
 
+          Write-Host "コンパイル開始"
           Write-Host "Source: $source"
           Write-Host "Compiler: $($compiler.FullName)"
           Write-Host "Base: $($base.FullName)"
 
-          $process = Start-Process `
-            -FilePath $compiler.FullName `
-            -ArgumentList @(
-              "/in", "`"$source`"",
-              "/out", "`"$output`"",
-              "/base", "`"$($base.FullName)`""
-            ) `
-            -Wait `
-            -PassThru `
-            -NoNewWindow
+          & $compiler.FullName /in $source /out $output /base $base.FullName
 
-          Write-Host "Compiler exit code: $($process.ExitCode)"
+          Write-Host "コンパイラ終了コード: $LASTEXITCODE"
+
+          Start-Sleep -Seconds 2
 
           if (Test-Path -LiteralPath $output) {
             Write-Host "EXE生成成功"
