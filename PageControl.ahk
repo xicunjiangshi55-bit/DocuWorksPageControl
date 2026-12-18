@@ -20,11 +20,24 @@ ShowFocusInfo() {
     focus := NumGet(buf, A_PtrSize = 8 ? 16 : 12, "Ptr")
     caret := NumGet(buf, A_PtrSize = 8 ? 48 : 28, "Ptr")
 
-    try focusClass := focus ? WinGetClass(focus) : "なし"
-    catch focusClass := "取得失敗"
+    focusClass := "なし"
+    caretClass := "なし"
 
-    try caretClass := caret ? WinGetClass(caret) : "なし"
-    catch caretClass := "取得失敗"
+    if focus {
+        try {
+            focusClass := WinGetClass(focus)
+        } catch {
+            focusClass := "取得失敗"
+        }
+    }
+
+    if caret {
+        try {
+            caretClass := WinGetClass(caret)
+        } catch {
+            caretClass := "取得失敗"
+        }
+    }
 
     MsgBox(
         "フォーカスHWND：" focus
