@@ -39,28 +39,29 @@ jobs:
           $base = Get-ChildItem ahk -Filter AutoHotkey64.exe -Recurse | Select-Object -First 1
 
           if (!$compiler) { throw "Compiler not found" }
-          if (!$base) { throw "Base not found" }
+          if (!$base) { throw "AutoHotkey base not found" }
 
           $source = Join-Path $env:GITHUB_WORKSPACE "PageControl.ahk"
           $output = Join-Path $env:GITHUB_WORKSPACE "DocuWorksPageControl.exe"
+          $baseCopy = Join-Path $compiler.DirectoryName "AutoHotkey64.exe"
+
+          Copy-Item $base.FullName $baseCopy -Force
 
           Write-Host "コンパイル開始"
           Write-Host "Source: $source"
           Write-Host "Compiler: $($compiler.FullName)"
-          Write-Host "Base: $($base.FullName)"
+          Write-Host "Base: $baseCopy"
 
-          & $compiler.FullName /in $source /out $output /base $base.FullName
-
-          Write-Host "コンパイラ終了コード: $LASTEXITCODE"
-
-          Start-Sleep -Seconds 2
+          & $compiler.FullName /in "$source" /out "$output" /base "$baseCopy" /silent verbose 2>&1 | Tee-Object -FilePath compile.log
 
           if (Test-Path -LiteralPath $output) {
             Write-Host "EXE生成成功"
             Get-Item $output | Format-List FullName, Length
           } else {
             Write-Host "EXE生成失敗"
-            Get-ChildItem $env:GITHUB_WORKSPACE -Filter *.exe -Recurse | Format-Table FullName, Length
+            if (Test-Path compile.log) {
+              Get-Content compile.log
+            }
             throw "EXE was not generated"
           }
 
